@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AstroDnevnik — Dnevnik i planer astrofotografije</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <div>
+          <h1>AstroDnevnik</h1>
+          <p class="subtitle">Planer sesija, opreme, ekspozicija i mesečevih mena</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="night-mode-btn" class="btn btn-secondary" aria-pressed="false">
+          Crveni noćni režim
+        </button>
+        <button type="button" id="export-csv-btn" class="btn btn-secondary">
+          Izvezi CSV
+        </button>
+        <button type="button" id="export-json-btn" class="btn btn-secondary">
+          Izvezi JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Pregled statistike -->
+    <section class="stats-grid" aria-label="Statistika snimanja">
+      <article class="stat-card">
+        <span class="stat-label">Ukupno sesija</span>
+        <strong class="stat-value" id="stat-total-sessions">0</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Planirano / Završeno</span>
+        <strong class="stat-value">
+          <span id="stat-planned">0</span> / <span id="stat-completed">0</span>
+        </strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Ukupna integracija</span>
+        <strong class="stat-value" id="stat-total-integration">0m</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Prosečan Bortle</span>
+        <strong class="stat-value" id="stat-avg-bortle">—</strong>
+      </article>
+    </section>
+
+    <!-- Glavni radni prostor: forma + SVG prikaz meseca -->
+    <div class="workspace-grid">
+      <!-- Forma za unos -->
+      <section class="card form-card" aria-labelledby="form-title">
+        <div class="card-header">
+          <h2 id="form-title">Nova sesija snimanja</h2>
+          <button type="button" id="cancel-edit-btn" class="btn btn-ghost hidden">
+            Otkaži izmenu
+          </button>
+        </div>
+
+        <form id="session-form" autocomplete="off">
+          <input type="hidden" id="edit-id" value="">
+
+          <fieldset class="form-section">
+            <legend>Osnovni podaci i meta</legend>
+            <div class="grid-2">
+              <div class="field">
+                <label for="session-date">Datum snimanja</label>
+                <input type="date" id="session-date" required>
+              </div>
+              <div class="field">
+                <label for="session-time">Vreme (lokalno)</label>
+                <input type="time" id="session-time" required>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="target-name">Objekat / meta</label>
+                <input type="text" id="target-name" placeholder="npr. M42 Orionova maglina" required>
+              </div>
+              <div class="field">
+                <label for="target-type">Tip objekta</label>
+                <select id="target-type">
+                  <option value="dso">Duboko nebo (DSO)</option>
+                  <option value="planetary">Planete / Mesec</option>
+                  <option value="widefield">Širokougaono / Mlečni put</option>
+                  <option value="solar">Sunce (sa filterom)</option>
+                  <option value="other">Ostalo</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="session-status">Status</label>
+                <select id="session-status">
+                  <option value="planned">Planirano</option>
+                  <option value="completed">Završeno</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="location">Lokacija</label>
+                <input type="text" id="location" placeholder="npr. Fruška gora, Brankovac">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Oprema</legend>
+            <div class="grid-2">
+              <div class="field">
+                <label for="telescope">Teleskop / objektiv</label>
+                <input type="text" id="telescope" placeholder="npr. Askar FRA400 / 135mm f/2">
+              </div>
+              <div class="field">
+                <label for="camera">Kamera / senzor</label>
+                <input type="text" id="camera" placeholder="npr. ZWO ASI533MC Pro">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="focal-length">Žižna daljina (mm)</label>
+                <input type="number" id="focal-length" min="1" max="20000" step="1" placeholder="400">
+              </div>
+              <div class="field">
+                <label for="aperture-f">Svetlosna jačina (f-broj)</label>
+                <input type="number" id="aperture-f" min="0.5" max="64" step="0.1" placeholder="5.6">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="mount">Montaža / praćenje</label>
+                <input type="text" id="mount" placeholder="npr. Sky-Watcher EQ6-R Pro">
+              </div>
+              <div class="field">
+                <label for="filter">Filter</label>
+                <input type="text" id="filter" placeholder="npr. Optolong L-eXtreme / UV-IR Cut">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Parametri ekspozicije</legend>
+            <div class="grid-3">
+              <div class="field">
+                <label for="exposure-sec">Ekspozicija (s)</label>
+                <input type="number" id="exposure-sec" min="0.001" max="3600" step="any" value="120" required>
+              </div>
+              <div class="field">
+                <label for="frame-count">Broj frejmova</label>
+                <input type="number" id="frame-count" min="1" max="100000" step="1" value="60" required>
+              </div>
+              <div class="field">
+                <label for="iso-gain">ISO / Gain</label>
+                <input type="text" id="iso-gain" placeholder="npr. Gain 100 / ISO 800">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="calibration-frames">Kalibracioni frejmovi (dark / flat / bias)</label>
+              <input type="text" id="calibration-frames" placeholder="npr. 30D / 40F / 50B">
+            </div>
+
+            <div class="integration-banner">
+              <span>Ukupno vreme integracije (light):</span>
+              <strong id="integration-preview">2h 0m 0s</strong>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Atmosferski uslovi</legend>
+            <div class="field">
+              <div class="label-row">
+                <label for="bortle-scale">Bortle klasa svetlosnog zagađenja</label>
+                <span class="range-badge" id="bortle-value">Klasa 4</span>
+              </div>
+              <input type="range" id="bortle-scale" min="1" max="9" step="1" value="4">
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="seeing">Seeing (stabilnost atmosfere)</label>
+                <select id="seeing">
+                  <option value="5">5 / 5 — Izuzetan</option>
+                  <option value="4">4 / 5 — Vrlo dobar</option>
+                  <option value="3" selected>3 / 5 — Prosečan</option>
+                  <option value="2">2 / 5 — Loš</option>
+                  <option value="1">1 / 5 — Veoma loš</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="transparency">Transparentnost</label>
+                <select id="transparency">
+                  <option value="5">5 / 5 — Kristalno čisto</option>
+                  <option value="4" selected>4 / 5 — Dobra</option>
+                  <option value="3">3 / 5 — Prosečna</option>
+                  <option value="2">2 / 5 — Izmaglica</option>
+                  <option value="1">1 / 5 — Loša</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="cloud-cover">Oblačnost (%)</label>
+                <input type="number" id="cloud-cover" min="0" max="100" step="1" value="5">
+              </div>
+              <div class="field">
+                <label for="temperature">Temperatura (°C)</label>
+                <input type="number" id="temperature" min="-50" max="55" step="0.5" value="2">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="notes">Beleške (fokus, vođenje, vetar, rosa)</label>
+              <textarea id="notes" rows="3" placeholder="Dodatna zapažanja sa terena..."></textarea>
+            </div>
+          </fieldset>
+
+          <button type="submit" id="submit-btn" class="btn btn-primary btn-block">
+            Sačuvaj sesiju u dnevnik
+          </button>
+        </form>
+      </section>
+
+      <!-- Bočni panel: dinamički SVG mesec -->
+      <aside class="card moon-card" aria-label="Proračun mesečeve faze">
+        <div class="card-header">
+          <h2>Faza Meseca</h2>
+          <span class="badge-muted" id="moon-date-label">—</span>
+        </div>
+
+        <div class="moon-stage">
+          <div id="moon-svg-container" class="moon-svg-wrap" role="img" aria-label="Dinamički SVG prikaz faze Meseca"></div>
+          <h3 id="moon-phase-name" class="moon-phase-title">—</h3>
+          <p class="moon-subtitle">
+            Osvetljenost: <strong id="moon-illumination">0%</strong>
+          </p>
+        </div>
+
+        <dl class="moon-metrics">
+          <div>
+            <dt>Starost Meseca</dt>
+            <dd id="moon-age">—</dd>
+          </div>
+          <div>
+            <dt>Do mladog Meseca</dt>
+            <dd id="moon-next-new">—</dd>
+          </div>
+          <div>
+            <dt>Do punog Meseca</dt>
+            <dd id="moon-next-full">—</dd>
+          </div>
+        </dl>
+
+        <div class="recommendation-box">
+          <span class="rec-label">Preporuka za snimanje</span>
+          <p id="moon-recommendation">—</p>
+        </div>
+
+        <p class="math-note">
+          Prikaz odgovara severnoj hemisferi i koristi sinodički mesec od 29,53059 dana od referentnog mladog Meseca (6. januar 2000. u 18:14 UTC). Zbog ekscentriciteta orbite, proračun može odstupati od preciznih efemerida.
+        </p>
+      </aside>
+    </div>
+
+    <!-- Lista snimljenih i planiranih sesija -->
+    <section class="card log-card" aria-labelledby="log-heading">
+      <div class="log-header">
+        <h2 id="log-heading">Sačuvane sesije</h2>
+        <div class="log-controls">
+          <input type="search" id="search-input" placeholder="Pretraži objekat, opremu, lokaciju...">
+          <select id="filter-status" aria-label="Filter po statusu">
+            <option value="all">Svi statusi</option>
+            <option value="planned">Planirano</option>
+            <option value="completed">Završeno</option>
+          </select>
+          <select id="filter-type" aria-label="Filter po tipu objekta">
+            <option value="all">Svi tipovi</option>
+            <option value="dso">Duboko nebo (DSO)</option>
+            <option value="planetary">Planete / Mesec</option>
+            <option value="widefield">Širokougaono</option>
+            <option value="solar">Sunce</option>
+            <option value="other">Ostalo</option>
+          </select>
+          <button type="button" id="clear-all-btn" class="btn btn-danger-ghost">
+            Obriši sve
+          </button>
+        </div>
+      </div>
+
+      <div id="sessions-list" class="sessions-list"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
